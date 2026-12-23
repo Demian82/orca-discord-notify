@@ -1,0 +1,91 @@
+{
+  "manifestVersion": 2,
+  "id": "discord-notify",
+  "name": "Discord Notify",
+  "version": "0.1.0",
+  "description": "Orca 안의 모든 에이전트(Claude, Codex, Antigravity 등)가 입력·확인을 기다리거나 작업을 마치면 Discord 웹훅으로 알립니다.",
+  "engines": {
+    "orca": ">=1.4.248"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "capabilities": [
+    { "kind": "agent:read" },
+    { "kind": "workspace:read" },
+    { "kind": "secrets:own" },
+    { "kind": "settings:own" }
+  ],
+  "contributes": {
+    "events": [{ "on": "agent.status.changed" }],
+    "commands": [
+      { "id": "discord-notify.toggle", "title": "Discord 알림: 켜기/끄기" },
+      { "id": "discord-notify.test", "title": "Discord 알림: 테스트 메시지 보내기" },
+      { "id": "discord-notify.forget", "title": "Discord 알림: 저장된 웹훅 지우기" }
+    ],
+    "statusBarItems": [
+      {
+        "id": "status",
+        "text": "Discord",
+        "icon": "bell",
+        "tone": "neutral",
+        "tooltip": "Discord 알림",
+        "command": "discord-notify.toggle"
+      }
+    ],
+    "settings": [
+      {
+        "key": "webhookUrl",
+        "title": "Discord 웹훅 URL",
+        "description": "붙여 넣으면 암호화 저장소로 옮기고 이 칸은 비웁니다. 연결되면 채널에 확인 메시지가 옵니다.",
+        "type": "string",
+        "default": "",
+        "maxLength": 300,
+        "placeholder": "https://discord.com/api/webhooks/..."
+      },
+      {
+        "key": "enabled",
+        "title": "알림 켜기",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "notifyNeedsInput",
+        "title": "입력·확인을 기다릴 때 알림",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "notifyDone",
+        "title": "작업을 마쳤을 때 알림",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "minWorkSeconds",
+        "title": "완료 알림을 보낼 최소 작업 시간(초)",
+        "description": "이보다 짧게 끝난 작업은 완료 알림을 보내지 않습니다. 입력·확인 알림에는 적용되지 않습니다.",
+        "type": "integer",
+        "default": 30,
+        "minimum": 0,
+        "maximum": 3600
+      },
+      {
+        "key": "idleMinutes",
+        "title": "PC를 쓰지 않은 지 몇 분 지났을 때만 보낼지",
+        "description": "0이면 항상 보냅니다. 키보드·마우스 입력이 이 시간보다 최근이면 보내지 않습니다.",
+        "type": "integer",
+        "default": 0,
+        "minimum": 0,
+        "maximum": 240
+      },
+      {
+        "key": "includeTitle",
+        "title": "세션 제목 포함",
+        "description": "터미널 제목(대개 작업 요약)을 메시지에 넣습니다. 내용이 Discord 서버에 남습니다.",
+        "type": "boolean",
+        "default": true
+      }
+    ]
+  }
+}
