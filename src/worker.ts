@@ -43,6 +43,8 @@ const DEFAULTS: Settings = {
 const SECRET_KEY = 'webhookUrl'
 const WEBHOOK_RE =
   /^https:\/\/(?:(?:ptb|canary)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+(?:\?thread_id=\d+)?$/
+const WEBHOOK_REDACT_RE =
+  /https:\/\/(?:(?:ptb|canary)\.)?discord(?:app)?\.com\/api\/webhooks\/\d+\/[\w-]+/gi
 const NEEDS_PERSON: ReadonlySet<State> = new Set(['blocked', 'waiting'])
 const QUIET_OUTCOMES = new Set(['cancellation', 'interruption', 'superseded'])
 const AGENT_NAMES: Record<string, string> = {
@@ -119,7 +121,7 @@ export function start(orca: OrcaWorkerApi, options: Options) {
             body: JSON.stringify({ content, username: 'Orca', allowed_mentions: { parse: [] } })
           })
         } catch (error) {
-          if (attempt === 2) return `Discord에 연결하지 못했습니다: ${String(error)}`
+          if (attempt === 2) return `Discord에 연결하지 못했습니다: ${redactWebhook(String(error))}`
           await sleep(2000)
           continue
         }
@@ -129,7 +131,7 @@ export function start(orca: OrcaWorkerApi, options: Options) {
           await sleep(Math.min(Math.max(Number(body.retry_after) || 1, 0.2), 30) * 1000)
           continue
         }
-        const text = (await response.text().catch(() => '')).slice(0, 200)
+        const text = redactWebhook((await response.text().catch(() => '')).slice(0, 200))
         return `Discord가 거절했습니다 (${response.status}) ${text}`.trim()
       }
       return 'Discord가 요청을 계속 미뤘습니다 (429)'
@@ -142,6 +144,7 @@ export function start(orca: OrcaWorkerApi, options: Options) {
   async function send(content: string): Promise<string | null> {
     const url = await orca.secrets.get(SECRET_KEY)
     if (!url) return '웹훅 URL이 없습니다'
+    if (!WEBHOOK_RE.test(url)) return '저장된 웹훅 URL 형식이 올바르지 않습니다'
     const error = await post(url, content)
     if (error) {
       lastError = error
@@ -309,6 +312,10 @@ function duration(ms: number): string {
   const minutes = Math.round(ms / 60_000)
   if (minutes < 60) return `${minutes}분`
   return `${Math.floor(minutes / 60)}시간 ${minutes % 60}분`
+}
+
+function redactWebhook(text: string): string {
+  return text.replace(WEBHOOK_REDACT_RE, 'https://discord.com/api/webhooks/[REDACTED]')
 }
 
 function sleep(ms: number): Promise<void> {

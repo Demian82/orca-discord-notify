@@ -34,7 +34,7 @@ async function setup(options: { settings?: Record<string, string | number | bool
     settings: options.settings ?? {},
     results: {
       'workspace.list': {
-        workspaces: [{ id: 'ws-1', kind: 'folder', name: 'BrainStrom', path: 'C:/p', branch: null, hostId: 'local' }],
+        workspaces: [{ id: 'ws-1', kind: 'folder', name: 'demo-app', path: 'C:/p', branch: null, hostId: 'local' }],
         truncated: false
       },
       'agents.list': {
@@ -67,7 +67,7 @@ test('an agent asking for a person sends one message naming the agent and worksp
   await settle()
   assert.equal(sent.length, 1)
   assert.equal(sent[0].url, WEBHOOK)
-  assert.equal(sent[0].body.content, '🟠 **입력·확인 필요** · Codex · BrainStrom\n> Fix the login bug')
+  assert.equal(sent[0].body.content, '🟠 **입력·확인 필요** · Codex · demo-app\n> Fix the login bug')
   await worker.deactivate()
 })
 
@@ -90,7 +90,7 @@ test('a finished task is sent with its duration; short, cancelled and first-seen
   await settle()
   assert.deepEqual(
     sent.map((s) => s.body.content.split('\n')[0]),
-    ['🟠 **입력·확인 필요** · Codex · BrainStrom', '✅ **작업 완료** · Codex · BrainStrom (3분)']
+    ['🟠 **입력·확인 필요** · Codex · demo-app', '✅ **작업 완료** · Codex · demo-app (3분)']
   )
   await worker.deactivate()
 })
@@ -139,5 +139,30 @@ test('a malformed webhook is refused and kept out of secrets', async () => {
   const data = host.data() as { secrets: Record<string, string> }
   assert.equal(data.secrets.webhookUrl, undefined)
   assert.equal(sent.length, 0)
+  await worker.deactivate()
+})
+
+test('webhook tokens are redacted if a fetch error or response contains the URL', async () => {
+  const host = mockHost({
+    capabilities: CAPABILITIES,
+    secrets: { webhookUrl: WEBHOOK },
+    settings: {},
+    results: {}
+  })
+  const failingFetch = (async () =>
+    new Response(`rejected for ${WEBHOOK}`, { status: 400 })) as unknown as typeof fetch
+  let notifier!: ReturnType<typeof start>
+  const worker = await mountWorker(
+    {
+      default: (orca) => {
+        notifier = start(orca, { debounceMs: 40, fetch: failingFetch, idleSeconds: async () => null })
+      }
+    },
+    { host, events: ['agent.status.changed'], commands: ['discord-notify.toggle', 'discord-notify.test', 'discord-notify.forget'] }
+  )
+  await notifier.ready
+  const reply = String(await worker.command('discord-notify.test'))
+  assert.equal(reply.includes('abc-DEF_9'), false)
+  assert.equal(reply.includes('[REDACTED]'), true)
   await worker.deactivate()
 })
